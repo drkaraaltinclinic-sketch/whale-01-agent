@@ -62,10 +62,24 @@ async function buildUniverse() {
 
 // ─── Transfers via Moralis (labels included in verbose responses) ─────────────
 async function fetchTransfers(token) {
-  const url = `https://deep-index.moralis.io/api/v2.2/erc20/${token.contract}/transfers?chain=eth&order=DESC&limit=60`;
-  const res = await fetch(url, { headers: { 'X-API-Key': MORALIS_API_KEY, Accept: 'application/json' }, timeout: 20000 });
-  if (!res.ok) throw new Error(`Moralis ${res.status}`);
-  const data = await res.json();
+  // Bounded queries — unbounded scans on giant tokens (USDT etc.) 500 on Moralis.
+  const since = h => new Date(Date.now() - h * 3600000).toISOString();
+  const base = `https://deep-index.moralis.io/api/v2.2/erc20/${token.contract}/transfers?chain=eth`;
+  const variants = [
+    `${base}&limit=50&from_date=${encodeURIComponent(since(6))}`,
+    `${base}&limit=50&from_date=${encodeURIComponent(since(2))}`,
+    `${base}&limit=25`,
+  ];
+  let data = null, lastErr = null;
+  for (const url of variants) {
+    try {
+      const res = await fetch(url, { headers: { 'X-API-Key': MORALIS_API_KEY, Accept: 'application/json' }, timeout: 25000 });
+      if (!res.ok) { lastErr = new Error(`Moralis ${res.status}`); await new Promise(r => setTimeout(r, 700)); continue; }
+      data = await res.json();
+      break;
+    } catch (e) { lastErr = e; }
+  }
+  if (!data) throw lastErr || new Error('Moralis transfers failed');
   return (data.result || []).map(t => ({
     hash: t.transaction_hash,
     from: t.from_address, to: t.to_address,
