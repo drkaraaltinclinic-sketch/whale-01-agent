@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WHALE-01 · Flow Tracker</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0616;--surface:#160f28;--border:#2e2050;--dim:#3e2c68;--muted:#503a80;
+  --soft:#8468b8;--bright:#b8a0e0;--white:#dccef8;--hi:#f0e8ff;
+  --green:#27c97a;--red:#e05050;--amber:#e8a020;--blue:#4a90d9;--violet:#c084fc;--purple:#a78bfa;
+}
+body{background:var(--bg);color:var(--white);font-family:'SF Mono','Fira Code','Courier New',monospace;font-size:11px;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+.titlebar{background:#060310;border-bottom:1px solid var(--border);padding:9px 16px;display:flex;align-items:center;gap:10px;flex-shrink:0}
+.dots{display:flex;gap:6px}.dot{width:12px;height:12px;border-radius:50%}
+.agent-id{color:var(--soft);font-size:10px;letter-spacing:.1em;display:flex;align-items:center;gap:8px;flex:1;margin-left:6px}
+.badge{font-size:9px;padding:2px 8px;border-radius:3px;letter-spacing:.1em;font-weight:700}
+.b-live{background:rgba(39,201,122,.1);border:1px solid rgba(39,201,122,.25);color:var(--green)}
+.b-vi{background:rgba(192,132,252,.12);border:1px solid rgba(192,132,252,.3);color:var(--violet)}
+.b-warn{background:rgba(232,160,32,.1);border:1px solid rgba(232,160,32,.25);color:var(--amber)}
+#uptime{margin-left:auto;color:var(--muted);font-size:9px}
+.layout{display:grid;grid-template-columns:320px 1fr 250px;flex:1;overflow:hidden;min-height:0}
+.col{display:flex;flex-direction:column;overflow:hidden}
+.col-mid{border-left:1px solid var(--border);border-right:1px solid var(--border)}
+.phdr{background:#060310;border-bottom:1px solid var(--border);padding:6px 10px;display:flex;align-items:center;gap:6px;color:var(--soft);font-size:9px;letter-spacing:.12em;flex-shrink:0}
+.phdr i{font-size:13px}
+.phdr-pill{margin-left:auto;font-size:8px;padding:1px 6px;border-radius:2px;background:rgba(192,132,252,.12);color:var(--violet);border:1px solid rgba(192,132,252,.25)}
+.scroll{overflow-y:auto;flex:1}
+.scroll::-webkit-scrollbar{width:3px}
+.scroll::-webkit-scrollbar-thumb{background:var(--dim);border-radius:2px}
+.fl-row{padding:9px 10px;border-bottom:1px solid #0e0a1e}
+.fl-top{display:flex;align-items:center;gap:7px}
+.fl-sym{color:var(--hi);font-size:12px;font-weight:800;flex:1}
+.bias-pill{font-size:7px;padding:1px 6px;border-radius:2px;font-weight:700}
+.bias-ACCUMULATION{background:rgba(39,201,122,.12);color:var(--green);border:1px solid rgba(39,201,122,.3)}
+.bias-DISTRIBUTION{background:rgba(224,80,80,.12);color:var(--red);border:1px solid rgba(224,80,80,.3)}
+.bias-NEUTRAL{background:rgba(80,58,128,.25);color:var(--muted);border:1px solid var(--dim)}
+.fl-bars{display:flex;gap:2px;height:6px;margin-top:6px;border-radius:3px;overflow:hidden}
+.fl-in{background:var(--red)}.fl-out{background:var(--green)}
+.fl-sub{display:flex;justify-content:space-between;font-size:8px;color:var(--muted);margin-top:3px}
+.ev{display:flex;gap:7px;align-items:flex-start;padding:4px 10px;border-bottom:1px solid #0a0718;animation:slide .2s ease}
+@keyframes slide{from{opacity:0;transform:translateX(-5px)}to{opacity:1;transform:none}}
+.ev-ts{color:var(--muted);font-size:8px;flex-shrink:0;margin-top:1px;min-width:50px}
+.ev-tag{font-size:8px;padding:1px 5px;border-radius:2px;flex-shrink:0;font-weight:700;min-width:52px;text-align:center}
+.ev-body{color:var(--bright);font-size:9px;line-height:1.5;flex:1}
+.ev-body b{color:var(--hi)}
+.t-flow{background:rgba(192,132,252,.12);color:var(--violet);border:1px solid rgba(192,132,252,.25)}
+.t-net{background:rgba(74,144,217,.12);color:var(--blue);border:1px solid rgba(74,144,217,.25)}
+.t-alert{background:rgba(224,80,80,.15);color:var(--red);border:1px solid rgba(224,80,80,.3)}
+.t-sys{background:rgba(80,58,128,.25);color:var(--soft);border:1px solid var(--dim)}
+.alert-card{margin:7px;border:1px solid rgba(232,160,32,.3);border-radius:6px;padding:8px 10px}
+.ac-type{font-size:9px;font-weight:800;color:var(--amber)}
+.ac-body{font-size:8px;color:var(--soft);margin-top:4px;line-height:1.6}
+.scan-btn{margin:10px;padding:9px;border:1px solid rgba(192,132,252,.4);background:rgba(192,132,252,.1);color:var(--violet);border-radius:5px;font-family:inherit;font-size:10px;font-weight:700;letter-spacing:.08em;cursor:pointer;transition:all .15s}
+.scan-btn:hover{background:rgba(192,132,252,.2)}
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--border);flex-shrink:0}
+.stat-item{padding:7px 10px;border-right:1px solid var(--border);text-align:center}
+.stat-item:last-child{border-right:none}
+.stat-num{color:var(--hi);font-size:14px;font-weight:700}
+.stat-lbl{color:var(--muted);font-size:8px;margin-top:2px}
+.bottombar{background:#060310;border-top:1px solid var(--border);padding:6px 16px;display:flex;align-items:center;gap:10px;flex-shrink:0}
+.bb{font-size:9px;color:var(--muted);display:flex;align-items:center;gap:5px}
+.bb b{color:var(--soft)}.bb-sep{color:var(--dim)}
+.pulse{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.empty{padding:20px;text-align:center;color:var(--muted);font-size:10px;line-height:1.8}
+</style>
+</head>
+<body>
+
+<div class="titlebar">
+  <div class="dots"><div class="dot" style="background:#ff5f57"></div><div class="dot" style="background:#febc2e"></div><div class="dot" style="background:#28c840"></div></div>
+  <div class="agent-id">
+    <span style="color:var(--soft)">agent://</span><span style="color:var(--violet)">WHALE-01</span>
+    <span style="color:var(--dim)">—</span>
+    <span style="color:var(--muted)">On-Chain Flow Tracker · exchange flows · whale moves · dry powder</span>
+    <span class="badge b-live" id="main-badge">CONNECTING</span>
+    <span class="badge b-vi">🐋 FOLLOW THE WHALES</span>
+  </div>
+  <span id="uptime">UP: 00:00:00</span>
+</div>
+
+<div class="layout">
+  <div class="col">
+    <div class="phdr"><i class="ti ti-arrows-exchange"></i> NET FLOW BOARD — 24h <span class="phdr-pill" id="fl-count">0</span></div>
+    <div class="scroll" id="fl-list"><div class="empty"><span class="pulse" style="margin-right:6px"></span>Watching the chain...<br>(large moves ≥ $500K appear as they happen)</div></div>
+  </div>
+
+  <div class="col col-mid">
+    <div class="phdr"><i class="ti ti-satellite"></i> WHALE MOVEMENT BUS <span class="phdr-pill" id="ev-count">0 events</span></div>
+    <div class="scroll" id="event-stream"><div class="empty">Connecting...</div></div>
+    <div class="stats-row">
+      <div class="stat-item"><div class="stat-num" id="st-cycles">0</div><div class="stat-lbl">cycles</div></div>
+      <div class="stat-item"><div class="stat-num" id="st-alerts">0</div><div class="stat-lbl">alerts</div></div>
+      <div class="stat-item"><div class="stat-num" id="st-tokens">0</div><div class="stat-lbl">tokens</div></div>
+      <div class="stat-item"><div class="stat-num" id="st-gecko" style="color:var(--red)">OFF</div><div class="stat-lbl">network link</div></div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="phdr"><i class="ti ti-fish"></i> WHALE ALERTS ≥ $2M</div>
+    <div class="scroll" id="alert-list"><div class="empty">Mega-transfers and flow shifts appear here</div></div>
+    <button class="scan-btn" onclick="scanNow()"><i class="ti ti-scan"></i> SCAN NOW</button>
+  </div>
+</div>
+
+<div class="bottombar">
+  <div class="bb"><span class="pulse" id="bb-pulse"></span> <b id="bb-status">CONNECTING</b></div>
+  <span class="bb-sep">|</span>
+  <div class="bb">MORALIS <b id="bb-moralis" style="color:var(--red)">—</b></div>
+  <span class="bb-sep">|</span>
+  <div class="bb">GECKO <b id="bb-gecko" style="color:var(--red)">OFFLINE</b></div>
+  <span class="bb-sep">|</span>
+  <div class="bb" style="margin-left:auto">WHALE-01 v1.0.0 · Railway</div>
+</div>
+
+<script>
+let ws=null, flows={}, evTotal=0, alertTotal=0, uptimeSec=0;
+
+function ts(){return new Date().toLocaleTimeString('en-US',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+function fmtB(n){if(!n&&n!==0)return '—';n=Math.abs(n);return n>=1e9?'$'+(n/1e9).toFixed(2)+'B':n>=1e6?'$'+(n/1e6).toFixed(1)+'M':'$'+Math.round(n/1000)+'K'}
+
+function pushEvent(type,tagClass,body){
+  const s=document.getElementById('event-stream');
+  if(s.children.length===1&&s.children[0].className==='empty')s.innerHTML='';
+  const d=document.createElement('div');d.className='ev';
+  d.innerHTML=`<span class="ev-ts">${ts()}</span><span class="ev-tag ${tagClass}">${type}</span><span class="ev-body">${body}</span>`;
+  s.insertBefore(d,s.firstChild);
+  if(s.children.length>80)s.removeChild(s.lastChild);
+  evTotal++;document.getElementById('ev-count').textContent=evTotal+' events';
+}
+
+function renderFlows(){
+  const el=document.getElementById('fl-list');
+  const list=Object.entries(flows).map(([sym,f])=>({sym,...f})).sort((a,b)=>Math.abs(b.net24h||0)-Math.abs(a.net24h||0));
+  if(!list.length)return;
+  el.innerHTML='';
+  list.forEach(f=>{
+    const tot=(f.inflow24h||0)+(f.outflow24h||0)||1;
+    const row=document.createElement('div');row.className='fl-row';
+    row.innerHTML=`
+      <div class="fl-top"><span class="fl-sym">${f.sym}</span>
+        <span class="bias-pill bias-${f.bias||'NEUTRAL'}">${f.bias||'NEUTRAL'}</span>
+        <span style="margin-left:auto;font-size:11px;font-weight:800;color:${(f.net24h||0)>0?'var(--green)':(f.net24h||0)<0?'var(--red)':'var(--muted)'}">${(f.net24h||0)>0?'+':(f.net24h||0)<0?'−':''}${fmtB(f.net24h||0)}</span></div>
+      <div class="fl-bars"><div class="fl-in" style="width:${(f.inflow24h||0)/tot*100}%"></div><div class="fl-out" style="width:${(f.outflow24h||0)/tot*100}%"></div></div>
+      <div class="fl-sub"><span style="color:var(--red)">→ CEX ${fmtB(f.inflow24h||0)}</span>${f.stableIn24h?`<span style="color:var(--blue)">💵 ${fmtB(f.stableIn24h)}</span>`:''}<span style="color:var(--green)">CEX → ${fmtB(f.outflow24h||0)}</span></div>`;
+    el.appendChild(row);
+  });
+  document.getElementById('fl-count').textContent=list.length+' tokens';
+  document.getElementById('st-tokens').textContent=list.length;
+}
+
+function addAlert(d){
+  const el=document.getElementById('alert-list');
+  if(el.children.length===1&&el.children[0].className==='empty')el.innerHTML='';
+  const c=document.createElement('div');c.className='alert-card';
+  const col=d.type.includes('OUTFLOW')||d.type==='STABLE_INFLOW'?'var(--green)':d.type==='EXCHANGE_INFLOW'?'var(--red)':'var(--amber)';
+  c.innerHTML=`<div class="ac-type" style="color:${col}">${d.type} · ${d.usd}</div>
+    <div class="ac-body"><b style="color:var(--hi)">${d.asset}</b> — ${d.message}<br><span style="color:var(--violet)">${d.recommendation||''}</span></div>`;
+  el.insertBefore(c,el.firstChild);
+  if(el.children.length>25)el.removeChild(el.lastChild);
+}
+
+function scanNow(){if(ws?.readyState===1)ws.send(JSON.stringify({type:'SCAN'}));}
+function flowTag(t){return t==='EXCHANGE_INFLOW'?'→CEX':t==='EXCHANGE_OUTFLOW'?'CEX→':t==='STABLE_INFLOW'?'💵→CEX':'W→W'}
+
+function handleEvent(ev){
+  const d=ev.data;
+  switch(ev.topic){
+    case 'whale.handshake':
+      setStatus('LIVE','var(--green)');
+      document.getElementById('bb-gecko').textContent=d.geckoConnected?'LIVE':'OFFLINE';
+      document.getElementById('bb-gecko').style.color=d.geckoConnected?'var(--green)':'var(--red)';
+      document.getElementById('st-gecko').textContent=d.geckoConnected?'ON':'OFF';
+      document.getElementById('st-gecko').style.color=d.geckoConnected?'var(--green)':'var(--red)';
+      document.getElementById('bb-moralis').textContent=d.moralisConfigured?'KEY OK':'NO KEY';
+      document.getElementById('bb-moralis').style.color=d.moralisConfigured?'var(--green)':'var(--red)';
+      if(d.flows){flows=d.flows;renderFlows();}
+      if(d.stats){document.getElementById('st-cycles').textContent=d.stats.cycles||0;
+        alertTotal=d.stats.alerts||0;document.getElementById('st-alerts').textContent=alertTotal;}
+      pushEvent('SYS','t-sys','Connected to <b>WHALE-01</b> — watching '+(d.universe||[]).join(', '));
+      break;
+    case 'whale.flow':
+      pushEvent('FLOW','t-flow',`<b>${d.symbol}</b> ${flowTag(d.type)} <b>${fmtB(d.usd)}</b> ${d.fromLabel||d.from} → ${d.toLabel||d.to}`);
+      break;
+    case 'whale.net':
+      flows[d.symbol]={...flows[d.symbol],...d,bias:d.bias};renderFlows();
+      if(Math.abs(d.net24h)>100000)pushEvent('NET','t-net',`<b>${d.symbol}</b> net 24h <b style="color:${d.net24h>0?'var(--green)':'var(--red)'}">${d.net24h>0?'+':'−'}${fmtB(d.net24h)}</b> · ${d.bias}`);
+      break;
+    case 'whale.alert':
+      alertTotal++;document.getElementById('st-alerts').textContent=alertTotal;
+      addAlert(d);
+      pushEvent('ALERT','t-alert',`<b>${d.asset}</b> ${d.type} ${d.usd} — ${d.message.slice(0,80)}`);
+      break;
+    case 'whale.universe':pushEvent('SYS','t-sys','Watching: <b>'+(d.tracked||[]).join(', ')+'</b>');break;
+    case 'whale.cycle.start':pushEvent('SYS','t-sys',`Cycle #${d.cycle} started`);break;
+    case 'whale.cycle.complete':
+      document.getElementById('st-cycles').textContent=d.cycle;
+      pushEvent('SYS','t-sys',`Cycle #${d.cycle} — ${d.tokens} tokens swept`);
+      break;
+    case 'whale.error':pushEvent('ALERT','t-alert',`<b>ERROR:</b> ${d.message}`);break;
+    case 'whale.gecko.connected':
+      document.getElementById('bb-gecko').textContent='LIVE';document.getElementById('bb-gecko').style.color='var(--green)';
+      document.getElementById('st-gecko').textContent='ON';document.getElementById('st-gecko').style.color='var(--green)';
+      break;
+  }
+}
+
+function setStatus(txt,col){
+  const b=document.getElementById('main-badge');
+  b.textContent=txt;b.className='badge '+(txt==='LIVE'?'b-live':'b-warn');
+  document.getElementById('bb-status').textContent=txt;
+  document.getElementById('bb-pulse').style.background=col;
+}
+
+function connect(){
+  const proto=location.protocol==='https:'?'wss':'ws';
+  ws=new WebSocket(`${proto}://${location.host}/?agent=DASHBOARD`);
+  ws.onopen=()=>setStatus('LIVE','var(--green)');
+  ws.onmessage=e=>{try{handleEvent(JSON.parse(e.data));}catch(err){}};
+  ws.onclose=()=>{setStatus('RECONNECTING','var(--amber)');setTimeout(connect,4000);};
+  ws.onerror=()=>setStatus('ERROR','var(--red)');
+  setInterval(()=>{if(ws?.readyState===1)ws.send(JSON.stringify({type:'PING'}));},20000);
+}
+
+setInterval(()=>{
+  uptimeSec++;
+  const h=Math.floor(uptimeSec/3600).toString().padStart(2,'0');
+  const m=Math.floor((uptimeSec%3600)/60).toString().padStart(2,'0');
+  const s=(uptimeSec%60).toString().padStart(2,'0');
+  document.getElementById('uptime').textContent=`UP: ${h}:${m}:${s}`;
+},1000);
+
+connect();
+</script>
+</body>
+</html>
